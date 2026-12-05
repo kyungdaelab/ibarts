@@ -92,6 +92,9 @@ function read() {
 
 export let db = read();
 
+// 실제 서버에서 받은 자료로 바꿔 끼운다 (server.js 의 snapshot)
+export function use(next) { db = next; }
+
 // 저장. 공간이 모자라면 false
 export function commit() {
   try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch { return false; }

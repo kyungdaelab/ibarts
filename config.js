@@ -10,6 +10,14 @@ export const PROGRAMMES = ['PYP', 'MYP', 'DP'];
 // 교류 게시판 말머리
 export const CATEGORIES = ['자유', '질문', '연수·행사'];
 
+// ───────── 서버 연결 ─────────
+// 가상미술관과 같은 Supabase 프로젝트를 쓴다 (표와 함수 이름은 ia_ 로 시작해서 따로 논다).
+// 여기 적는 열쇠는 공개용이라 사이트에 들어 있어도 된다. 비밀 열쇠(service_role)는 절대 적지 않는다.
+export const SERVER = {
+  url: 'https://tizvsfquglhefuhqjzdp.supabase.co',
+  key: 'sb_publishable_0adsPL0-oozb4GWTbGfHCw_taSuQ9wy',
+};
+
 // ───────── 소개 화면 ─────────
 // 로그인 없이 누구나 보는 화면이다. 아래 글을 선생님 내용으로 바꿔 적으면 된다.
 // 공개하고 싶지 않은 항목은 '' 로 비워 두면 화면에서 빠진다.

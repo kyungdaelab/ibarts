@@ -187,3 +187,15 @@ details[open] > summary { margin-bottom: 16px; }
   .section { margin-top: 56px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* 화면 안 확인 창 (ask.js) */
+dialog.ask { border: 3px solid var(--ink); background: var(--bg); color: var(--ink); padding: 24px; width: min(420px, calc(100vw - 32px)); }
+dialog.ask::backdrop { background: rgba(0, 0, 0, .5); }
+dialog.ask p { font-weight: 700; margin-bottom: 20px; }
+dialog.ask .row { justify-content: flex-end; }
+
+/* 자료 올리기·고치기: 왼쪽에 적는 칸, 오른쪽에 미리보기 */
+.edit-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 32px; align-items: start; }
+.preview { position: sticky; top: 24px; border-top: 3px solid var(--ink); padding-top: 12px; }
+.preview-label { font-size: var(--fs-sm); font-weight: 800; margin-bottom: 16px; }
+@media (max-width: 700px) { .edit-two { grid-template-columns: 1fr; gap: 32px; } .preview { position: static; } }
