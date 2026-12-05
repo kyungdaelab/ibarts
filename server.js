@@ -50,5 +50,10 @@ export async function snapshot() {
     const { data } = await sb.storage.from('ia-works').createSignedUrls(works.map((w) => w.img), 3600);
     works.forEach((w, i) => { w.imgPath = w.img; w.img = data?.[i]?.signedUrl || ''; });
   }
+  // 수업 도구. db/0004_tools.sql 을 실행하기 전이면 건너뛰고, 화면은 config.js 의 목록을 쓴다
+  try {
+    s.tools = (await call('ia_tools')).map((t) => (!t.img || t.img.startsWith('tools/') ? { ...t, imgPath: '' }
+      : { ...t, imgPath: t.img, img: `${SERVER.url}/storage/v1/object/public/ia-covers/${t.img}` }));
+  } catch { /* 아직 설치 전 */ }
   return s;
 }

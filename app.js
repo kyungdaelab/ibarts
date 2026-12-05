@@ -24,6 +24,8 @@ const go = (path) => { location.hash = '#/' + path; };
 const link = (v) => (/^https?:\/\//i.test(String(v || '').trim()) ? String(v).trim() : '');
 // 수업자료 표지: 자료마다 늘 같은 그림이 나오게 id로 고른다 (나중에 실제 작품 사진으로 바꿀 자리)
 const cover = (m) => m.img || art([...m.id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 12);
+// 수업 도구 목록: 서버에서 받은 것(db.tools)이 있으면 그것, 없으면 config.js 에 적어 둔 것
+const tools = () => [...(db.tools || (REAL ? TOOLS : (db.tools = TOOLS.map((t, i) => ({ id: 't' + i, sort: i + 1, ...t })))))].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
 const F = { cat: '', subject: '', programme: '', by: '' };   // 목록 거르기 상태
 
 // 누가 무엇을 볼 수 있는지
@@ -66,7 +68,7 @@ const viewLanding = () => {
   </section>
   <section class="section split">
     <div><h2 class="h2">직접 만든 수업 도구</h2><p class="sub">수업에서 바로 쓸 수 있는 게임과 사이트입니다.</p><a class="more" href="#/tools">모두 보기 →</a></div>
-    <div class="grid">${TOOLS.slice(0, 3).map(toolCard).join('')}</div>
+    <div class="grid">${tools().slice(0, 3).map(toolCard).join('')}</div>
   </section>
   <section class="band">
     <h2 class="h2">예술교사라면<br>함께해요</h2>
@@ -118,8 +120,8 @@ const viewWaiting = (u) => `
 
 // ───────── 공개 모드 첫 화면 (서버 연결 전, 인터넷에 올렸을 때) ─────────
 const viewLandingLive = (open) => `
-<section class="wall" aria-label="직접 만든 수업 도구">${TOOLS.filter((t) => link(t.link)).slice(0, 3).map((t) => `<a class="hung" href="${esc(link(t.link))}" target="_blank" rel="noopener">
-  <img src="${esc(t.img || art(TOOLS.indexOf(t) + 7))}" alt=""><span class="tag"><b>${esc(t.title)}</b>${esc(t.kind)}</span></a>`).join('')}</section>
+<section class="wall" aria-label="직접 만든 수업 도구">${tools().filter((t) => link(t.link)).slice(0, 3).map((t, i) => `<a class="hung" href="${esc(link(t.link))}" target="_blank" rel="noopener">
+  <img src="${esc(t.img || art(i + 7))}" alt=""><span class="tag"><b>${esc(t.title)}</b>${esc(t.kind)}</span></a>`).join('')}</section>
 <div class="wrap">
   <section class="welcome">
     <h1 class="h1">수업과 평가를<br>함께 나누는 곳</h1>
@@ -127,7 +129,7 @@ const viewLandingLive = (open) => `
   </section>
   <section class="section split">
     <div><h2 class="h2">직접 만든 수업 도구</h2><p class="sub">수업에서 바로 쓸 수 있는 게임과 사이트입니다.</p><a class="more" href="#/tools">모두 보기 →</a></div>
-    <div class="grid">${TOOLS.slice(0, 3).map(toolCard).join('')}</div>
+    <div class="grid">${tools().slice(0, 3).map(toolCard).join('')}</div>
   </section>
   ${open ? `<section class="band">
     <h2 class="h2">예술교사라면<br>함께해요</h2>
@@ -147,14 +149,39 @@ const viewLandingLive = (open) => `
 // ───────── 수업 도구 · 소개 (로그인 없이 누구나) ─────────
 const toolCard = (t, i) => {
   const inner = `<img class="thumb" src="${esc(t.img || art(i + 7))}" alt="" loading="lazy">
-  <div class="meta" style="margin:0 0 6px"><span class="chip">${esc(t.kind)}</span>${t.link ? '' : '<span class="chip plain">준비 중</span>'}</div>
+  <div class="meta" style="margin:0 0 6px">${t.kind ? `<span class="chip">${esc(t.kind)}</span>` : ''}${t.link ? '' : '<span class="chip plain">준비 중</span>'}</div>
   <div class="h3">${esc(t.title)}</div><p class="sub small">${esc(t.desc)}</p>`;
   return link(t.link) ? `<a class="card" href="${esc(link(t.link))}" target="_blank" rel="noopener">${inner}</a>` : `<div class="card flat">${inner}</div>`;
 };
 
-const viewTools = () => `
-<div class="head"><div><h1 class="h1">수업 도구</h1><p class="sub" style="margin-top:8px">직접 만든 게임과 사이트입니다. 누르면 새 창에서 열려요.</p></div></div>
-<div class="grid">${TOOLS.map(toolCard).join('')}</div>`;
+// 관리자는 이 화면에서 도구를 올리고, 고치고, 지운다
+const viewTools = (u) => {
+  const list = tools(), admin = u?.role === 'admin' && !!db.tools;
+  return `
+<div class="head"><div><h1 class="h1">수업 도구</h1><p class="sub" style="margin-top:8px">직접 만든 게임과 사이트입니다. 누르면 새 창에서 열려요.</p></div>${admin ? '<a class="btn" href="#/tools/new">도구 올리기</a>' : ''}</div>
+${list.length ? `<div class="grid">${list.map((t, i) => (admin ? `<div class="own">${toolCard(t, i)}<div class="meta"><a href="#/tools/${t.id}">고치기</a><button class="link" data-act="del-tool" data-id="${t.id}">지우기</button></div></div>` : toolCard(t, i))).join('')}</div>` : empty('아직 올린 도구가 없어요')}`;
+};
+
+function viewToolForm(u, id) {
+  const list = tools(), t = id ? list.find((x) => x.id === id) : null;
+  if (u?.role !== 'admin' || !db.tools || (id && !t)) return empty('고칠 수 없는 도구예요');
+  const v = t || { title: '', kind: '', desc: '', link: '', sort: '' };
+  return `
+<a class="back" href="#/tools">← 수업 도구</a>
+<h1 class="h2" style="margin-bottom:24px">${t ? '도구 고치기' : '도구 올리기'}</h1>
+<div class="edit-two">
+<form class="form" data-form="tool"${t ? ` data-id="${t.id}"` : ''}>
+  <label class="field"><span>이름</span><input type="text" name="title" required maxlength="40" value="${esc(v.title)}"></label>
+  <label class="field"><span>종류 <span class="hint">예: 보드게임, 전시, 카드게임</span></span><input type="text" name="kind" maxlength="20" value="${esc(v.kind)}"></label>
+  <label class="field"><span>한 줄 설명</span><textarea name="desc" required maxlength="200">${esc(v.desc)}</textarea></label>
+  <label class="field"><span>화면 사진 <span class="hint">${t ? '새 사진을 고르면 바뀌고, 비워 두면 지금 사진 그대로예요' : '카드에 보이는 사진 한 장. 비워 두면 도형 그림이 들어가요'}</span></span><input type="file" name="img" accept="image/*"></label>
+  <label class="field"><span>여는 주소 <span class="hint">비워 두면 "준비 중"으로 보여요</span></span><input type="url" name="link" placeholder="https://" value="${esc(v.link)}"></label>
+  <label class="field"><span>보이는 순서 <span class="hint">작은 숫자가 먼저 보여요. 비워 두면 맨 뒤에 놓여요</span></span><input type="number" name="sort" min="0" max="999" step="1" value="${esc(v.sort ?? '')}"></label>
+  <div><button class="btn">${t ? '고친 내용 저장' : '올리기'}</button></div>
+</form>
+<aside class="preview" aria-label="미리보기"><div class="preview-label">미리보기 · 적는 대로 바뀌어요</div><div id="preview" aria-live="off"></div></aside>
+</div>`;
+}
 
 const viewAbout = () => `
 <div class="narrow">
@@ -299,9 +326,16 @@ let pv = { key: '', url: '' };
 function drawPreview(f) {
   const box = document.getElementById('preview');
   if (!box) return;
-  const d = new FormData(f), old = db.materials.find((x) => x.id === f.dataset.id);
+  const d = new FormData(f);
   const file = d.get('img'), key = file && file.size ? `${file.name}/${file.size}/${file.lastModified}` : '';
   if (key !== pv.key) { if (pv.url) URL.revokeObjectURL(pv.url); pv = { key, url: key ? URL.createObjectURL(file) : '' }; }
+  if (f.dataset.form === 'tool') {
+    const was = tools().find((x) => x.id === f.dataset.id), url = d.get('link').trim();
+    box.innerHTML = toolCard({ title: d.get('title').trim() || '이름', kind: d.get('kind').trim(), desc: d.get('desc').trim(), link: link(url), img: pv.url || was?.img || '' }, 0).replace('<a class="card" href', '<a class="card" tabindex="-1" href')
+      + `<p class="sub small" style="margin-top:12px">${!url ? '주소 없음: "준비 중"으로 보여요' : link(url) ? '카드를 누르면 이 주소가 새 창에서 열려요' : '주소는 https:// 로 시작해야 해요'}</p>`;
+    return;
+  }
+  const old = db.materials.find((x) => x.id === f.dataset.id);
   const m = { id: old?.id || 'preview', title: d.get('title').trim() || '수업 제목', subject: d.get('subject'), programme: d.get('programme'), grade: d.get('grade').trim(),
     unit: d.get('unit').trim(), scope: d.get('scope'), img: pv.url || old?.img || '', by: db.me, taken: old?.taken || [] };
   const desc = d.get('desc').trim(), url = d.get('link').trim();
@@ -527,7 +561,7 @@ function route(u, [a = '', b, c]) {
   if (a === 'review') return !b ? viewRooms(u) : b === 'new' ? viewRoomNew(u) : c ? viewWork(u, b, c) : viewRoom(u, b);
   if (a === 'me') return !b ? viewMe(u) : b === 'new' ? viewNoteNew(u) : viewNote(u, b);
   if (a === 'admin') return viewAdmin(u);
-  if (a === 'tools') return viewTools();
+  if (a === 'tools') return !b ? viewTools(u) : viewToolForm(u, b === 'new' ? null : b);
   if (a === 'about') return viewAbout();
   return empty('없는 화면이에요');
 }
@@ -539,14 +573,14 @@ function render() {
   if (!u) {   // 로그인 안 한 손님: 홈, 공개 수업자료, 수업 도구, 소개만 본다
     const a = (LIVE ? ['tools', 'about'] : ['materials', 'tools', 'about']).includes(parts[0]) ? parts[0] : '';
     html = shell(null, a, a === 'materials' ? (parts[1] && parts[1] !== 'new' ? viewMaterial(null, parts[1]) : viewMaterials(null))
-      : a === 'tools' ? viewTools() : a === 'about' ? viewAbout()
+      : a === 'tools' ? viewTools(null) : a === 'about' ? viewAbout()
       : LIVE ? viewLandingLive(false) : REAL && !db.materials.some((m) => m.scope === 'public') ? viewLandingLive(true) : viewLanding());
   }
   else if (u.status === 'new' || (u.status !== 'approved' && parts[0] === 'edit')) html = viewProfileForm(u);
   else if (u.status !== 'approved') html = viewWaiting(u);
   else html = shell(u, parts[0], route(u, parts));
   app.innerHTML = html + demoBar();
-  const f = app.querySelector('form[data-form="material"]');
+  const f = app.querySelector('form[data-form="material"], form[data-form="tool"]');
   if (f) drawPreview(f);
 }
 
@@ -640,6 +674,15 @@ const forms = {
     const n = { id: newId('n'), title: d.get('title').trim(), body: d.get('body').trim(), by: db.me, at: now(), sharedWith: d.getAll('sharedWith') };
     db.notes.push(n); after = 'me/' + n.id;
   },
+  async tool(d, f) {
+    const file = picked(d), n = d.get('sort').trim();
+    const fields = { title: d.get('title').trim(), kind: d.get('kind').trim(), desc: d.get('desc').trim(), link: link(d.get('link')) };
+    const old = db.tools.find((x) => x.id === f.dataset.id);
+    const sort = n !== '' ? Number(n) : old ? old.sort : db.tools.reduce((m, x) => Math.max(m, x.sort ?? 0), 0) + 1;
+    if (old) Object.assign(old, fields, { sort }, file ? { img: asData(await shrink(file)) } : {});
+    else db.tools.push({ id: newId('t'), ...fields, sort, img: file ? asData(await shrink(file)) : '' });
+    after = 'tools'; return old ? '고쳤어요' : '올렸어요';
+  },
   decide(d, f, btn) {
     const p = user(f.dataset.id);
     if (btn?.value !== '1') { Object.assign(p, { status: 'rejected', rejectNote: d.get('note').trim() }); return `${p.name} 선생님을 돌려보냈어요`; }
@@ -710,6 +753,15 @@ const remote = {
   async note(d) {
     after = 'me/' + await api.call('ia_note_add', { p_title: d.get('title'), p_body: d.get('body'), p_shared: d.getAll('sharedWith') });
   },
+  async tool(d, f) {
+    const file = picked(d), n = d.get('sort').trim(), old = db.tools.find((x) => x.id === f.dataset.id);
+    const img = file ? await api.upload('ia-covers', db.me, await asBlob(await shrink(file, 1200))) : null;
+    try {
+      await api.call('ia_tool_save', { p_id: old ? old.id : null, p_title: d.get('title'), p_kind: d.get('kind'), p_desc: d.get('desc'), p_link: link(d.get('link')), p_img: img, p_sort: n !== '' ? Number(n) : null });
+    } catch (e) { if (img) api.remove('ia-covers', img); throw e; }
+    if (img && old?.imgPath) api.remove('ia-covers', old.imgPath);
+    after = 'tools'; return old ? '고쳤어요' : '올렸어요';
+  },
   async decide(d, f, btn) {
     const p = user(f.dataset.id), ok = btn?.value === '1', sid = d.get('school');
     await api.call('ia_decide', { p_user: p.id, p_ok: ok, p_school: sid === '__new' ? null : sid, p_new_school: d.get('newSchool'), p_note: d.get('note') });
@@ -729,6 +781,7 @@ const acts = {
     db[kind] = db[kind].filter((x) => x.id !== id || (x.by !== db.me && (kind === 'notes' || me().role !== 'admin')));
     after = back; return '지웠어요';
   },
+  'del-tool'({ id }) { tools(); db.tools = db.tools.filter((x) => x.id !== id); return '지웠어요'; },
   'del-work'({ room, id }) {
     const r = db.rooms.find((x) => x.id === room);
     r.works = r.works.filter((w) => w.id !== id || w.by !== db.me);
@@ -745,6 +798,12 @@ const remoteActs = {
     if (path) api.remove('ia-covers', path);
     after = back; return '지웠어요';
   },
+  async 'del-tool'({ id }) {
+    const path = db.tools.find((x) => x.id === id)?.imgPath;
+    await api.call('ia_tool_delete', { p_id: id });
+    if (path) api.remove('ia-covers', path);
+    return '지웠어요';
+  },
   async 'del-work'({ room, id }) {
     const path = db.rooms.find((x) => x.id === room)?.works.find((w) => w.id === id)?.imgPath;
     await api.call('ia_work_delete', { p_work: id });
@@ -752,7 +811,7 @@ const remoteActs = {
     after = 'review/' + room; return '지웠어요';
   },
 };
-const ASK = { del: '지우면 되돌릴 수 없어요. 지울까요?', 'del-work': '이 작품과 여기에 매긴 점수가 모두 지워져요. 지울까요?' };
+const ASK = { del: '지우면 되돌릴 수 없어요. 지울까요?', 'del-tool': '이 도구를 수업 도구 화면에서 지울까요?', 'del-work': '이 작품과 여기에 매긴 점수가 모두 지워져요. 지울까요?' };
 
 // 일을 하고, 저장하고, 화면을 다시 그린다
 let busy = false;
@@ -774,7 +833,7 @@ async function run(job, btn) {
 }
 
 for (const type of ['input', 'change']) document.addEventListener(type, (e) => {
-  const f = e.target.closest?.('form[data-form="material"]');
+  const f = e.target.closest?.('form[data-form="material"], form[data-form="tool"]');
   if (f) drawPreview(f);
 });
 

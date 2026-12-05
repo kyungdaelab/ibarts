@@ -199,3 +199,8 @@ dialog.ask .row { justify-content: flex-end; }
 .preview { position: sticky; top: 24px; border-top: 3px solid var(--ink); padding-top: 12px; }
 .preview-label { font-size: var(--fs-sm); font-weight: 800; margin-bottom: 16px; }
 @media (max-width: 700px) { .edit-two { grid-template-columns: 1fr; gap: 32px; } .preview { position: static; } }
+
+/* 관리자에게만 보이는 고치기·지우기 줄 */
+.own { display: flex; flex-direction: column; min-width: 0; }
+.own > .card { flex: 1; }
+.own > .meta { margin-top: 8px; }
