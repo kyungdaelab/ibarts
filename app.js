@@ -119,7 +119,7 @@ const viewWaiting = (u) => `
 // ───────── 공개 모드 첫 화면 (서버 연결 전, 인터넷에 올렸을 때) ─────────
 const viewLandingLive = (open) => `
 <section class="wall" aria-label="직접 만든 수업 도구">${TOOLS.filter((t) => link(t.link)).slice(0, 3).map((t) => `<a class="hung" href="${esc(link(t.link))}" target="_blank" rel="noopener">
-  <img src="${esc(art(TOOLS.indexOf(t) + 7))}" alt=""><span class="tag"><b>${esc(t.title)}</b>${esc(t.kind)}</span></a>`).join('')}</section>
+  <img src="${esc(t.img || art(TOOLS.indexOf(t) + 7))}" alt=""><span class="tag"><b>${esc(t.title)}</b>${esc(t.kind)}</span></a>`).join('')}</section>
 <div class="wrap">
   <section class="welcome">
     <h1 class="h1">수업과 평가를<br>함께 나누는 곳</h1>
@@ -146,7 +146,7 @@ const viewLandingLive = (open) => `
 
 // ───────── 수업 도구 · 소개 (로그인 없이 누구나) ─────────
 const toolCard = (t, i) => {
-  const inner = `<img class="thumb" src="${esc(art(i + 7))}" alt="" loading="lazy">
+  const inner = `<img class="thumb" src="${esc(t.img || art(i + 7))}" alt="" loading="lazy">
   <div class="meta" style="margin:0 0 6px"><span class="chip">${esc(t.kind)}</span>${t.link ? '' : '<span class="chip plain">준비 중</span>'}</div>
   <div class="h3">${esc(t.title)}</div><p class="sub small">${esc(t.desc)}</p>`;
   return link(t.link) ? `<a class="card" href="${esc(link(t.link))}" target="_blank" rel="noopener">${inner}</a>` : `<div class="card flat">${inner}</div>`;

@@ -32,11 +32,11 @@ export const PROFILE = {
   contact: ['kyungdaelab', 'gmail.com'],
 };
 // ───────── 수업 도구 화면 ─────────
-// 직접 만든 게임과 사이트. link 를 비워 두면 "준비 중"으로 보인다.
+// 직접 만든 게임과 사이트. link 를 비워 두면 "준비 중"으로 보인다. img 는 카드에 보이는 실제 화면 사진(tools 폴더), 없으면 도형 그림이 들어간다.
 export const TOOLS = [
-  { title: '가상미술관', kind: '전시', desc: '학생 작품을 3D 전시실에 걸고, 링크나 QR로 들어와 함께 감상합니다.', link: 'https://kyungdaelab.github.io/museum/' },
-  { title: '움직이는 교실', kind: '몸으로 하는 게임', desc: '카메라 앞에서 몸을 움직여 벽을 통과하고 퀴즈를 푸는 활동입니다.', link: 'https://kyungdaelab.github.io/museum/play/' },
-  { title: '와르르 아트', kind: '보드게임', desc: '기우는 판 위에 점을 놓으며 조형요소와 원리를 익힙니다.', link: 'https://kyungdaelab.github.io/museum/waruru/' },
+  { title: '가상미술관', kind: '전시', desc: '학생 작품을 3D 전시실에 걸고, 링크나 QR로 들어와 함께 감상합니다.', link: 'https://kyungdaelab.github.io/museum/', img: 'tools/museum.jpg' },
+  { title: '움직이는 교실', kind: '몸으로 하는 게임', desc: '카메라 앞에서 몸을 움직여 벽을 통과하고 퀴즈를 푸는 활동입니다.', link: 'https://kyungdaelab.github.io/museum/play/', img: 'tools/play.jpg' },
+  { title: '와르르 아트', kind: '보드게임', desc: '기우는 판 위에 점을 놓으며 조형요소와 원리를 익힙니다.', link: 'https://kyungdaelab.github.io/museum/waruru/', img: 'tools/waruru.jpg' },
   { title: '탐구 홀덤', kind: '카드게임', desc: '주요 개념과 맥락 카드를 모아 탐구 진술문을 만들어 봅니다.', link: '' },
   { title: 'IB 전사', kind: '게임', desc: '학습자상 전사와 학습 접근 방법 무기로 살아남는 2D 게임입니다.', link: '' },
 ];
