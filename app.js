@@ -68,7 +68,7 @@ const viewLanding = () => {
   </section>
   <section class="section split">
     <div><h2 class="h2">직접 만든 수업 도구</h2><p class="sub">수업에서 바로 쓸 수 있는 게임과 사이트입니다.</p><a class="more" href="#/tools">모두 보기 →</a></div>
-    <div class="grid">${tools().slice(0, 3).map(toolCard).join('')}</div>
+    <div class="grid">${mine().slice(0, 3).map(toolCard).join('')}</div>
   </section>
   <section class="band">
     <h2 class="h2">예술교사라면<br>함께해요</h2>
@@ -120,7 +120,7 @@ const viewWaiting = (u) => `
 
 // ───────── 공개 모드 첫 화면 (서버 연결 전, 인터넷에 올렸을 때) ─────────
 const viewLandingLive = (open) => `
-<section class="wall" aria-label="직접 만든 수업 도구">${tools().filter((t) => link(t.link)).slice(0, 3).map((t, i) => `<a class="hung" href="${esc(link(t.link))}" target="_blank" rel="noopener">
+<section class="wall" aria-label="직접 만든 수업 도구">${mine().filter((t) => link(t.link)).slice(0, 3).map((t, i) => `<a class="hung" href="${esc(link(t.link))}" target="_blank" rel="noopener">
   <img src="${esc(t.img || art(i + 7))}" alt=""><span class="tag"><b>${esc(t.title)}</b>${esc(t.kind)}</span></a>`).join('')}</section>
 <div class="wrap">
   <section class="welcome">
@@ -129,7 +129,7 @@ const viewLandingLive = (open) => `
   </section>
   <section class="section split">
     <div><h2 class="h2">직접 만든 수업 도구</h2><p class="sub">수업에서 바로 쓸 수 있는 게임과 사이트입니다.</p><a class="more" href="#/tools">모두 보기 →</a></div>
-    <div class="grid">${tools().slice(0, 3).map(toolCard).join('')}</div>
+    <div class="grid">${mine().slice(0, 3).map(toolCard).join('')}</div>
   </section>
   ${open ? `<section class="band">
     <h2 class="h2">예술교사라면<br>함께해요</h2>
@@ -155,24 +155,30 @@ const toolCard = (t, i) => {
 };
 
 // 관리자는 이 화면에서 도구를 올리고, 고치고, 지운다
+const mine = () => tools().filter((t) => t.group !== 'pick');
+const picks = () => tools().filter((t) => t.group === 'pick');
 const viewTools = (u) => {
-  const list = tools(), admin = u?.role === 'admin' && !!db.tools;
+  const admin = u?.role === 'admin' && !!db.tools;
+  const grid = (list, from) => `<div class="grid">${list.map((t, i) => (admin ? `<div class="own">${toolCard(t, i + from)}<div class="meta"><a href="#/tools/${t.id}">고치기</a><button class="link" data-act="del-tool" data-id="${t.id}">지우기</button></div></div>` : toolCard(t, i + from))).join('')}</div>`;
+  const a = mine(), b = picks();
   return `
-<div class="head"><div><h1 class="h1">수업 도구</h1><p class="sub" style="margin-top:8px">직접 만든 게임과 사이트입니다. 누르면 새 창에서 열려요.</p></div>${admin ? '<a class="btn" href="#/tools/new">도구 올리기</a>' : ''}</div>
-${list.length ? `<div class="grid">${list.map((t, i) => (admin ? `<div class="own">${toolCard(t, i)}<div class="meta"><a href="#/tools/${t.id}">고치기</a><button class="link" data-act="del-tool" data-id="${t.id}">지우기</button></div></div>` : toolCard(t, i))).join('')}</div>` : empty('아직 올린 도구가 없어요')}`;
+<div class="head"><div><h1 class="h1">수업 도구</h1><p class="sub" style="margin-top:8px">직접 만든 도구와, 수업에 쓰기 좋은 다른 도구를 모았습니다. 누르면 새 창에서 열려요.</p></div>${admin ? '<a class="btn" href="#/tools/new">도구 올리기</a>' : ''}</div>
+${a.length ? `<section><h2 class="h2" style="margin-bottom:20px">직접 만든 도구</h2>${grid(a, 0)}</section>` : ''}
+${b.length || admin ? `<section class="section"><h2 class="h2">추천 도구</h2><p class="sub" style="margin:8px 0 20px">다른 곳에서 만든 좋은 수업 도구와 에듀테크입니다.</p>${b.length ? grid(b, 3) : empty('아직 소개한 도구가 없어요. "도구 올리기"에서 구분을 추천 도구로 고르면 여기에 놓여요')}</section>` : ''}
+${!a.length && !b.length && !admin ? empty('아직 올린 도구가 없어요') : ''}`;
 };
 
 function viewToolForm(u, id) {
   const list = tools(), t = id ? list.find((x) => x.id === id) : null;
   if (u?.role !== 'admin' || !db.tools || (id && !t)) return empty('고칠 수 없는 도구예요');
-  const v = t || { title: '', kind: '', desc: '', link: '', sort: '' };
+  const v = t || { title: '', kind: '', desc: '', link: '', sort: '', group: 'mine' };
   return `
 <a class="back" href="#/tools">← 수업 도구</a>
 <h1 class="h2" style="margin-bottom:24px">${t ? '도구 고치기' : '도구 올리기'}</h1>
 <div class="edit-two">
 <form class="form" data-form="tool"${t ? ` data-id="${t.id}"` : ''}>
   <label class="field"><span>이름</span><input type="text" name="title" required maxlength="40" value="${esc(v.title)}"></label>
-  <label class="field"><span>종류 <span class="hint">예: 보드게임, 전시, 카드게임</span></span><input type="text" name="kind" maxlength="20" value="${esc(v.kind)}"></label>
+  <label class="field"><span>구분</span><select name="group"><option value="mine"${v.group !== 'pick' ? ' selected' : ''}>직접 만든 도구</option><option value="pick"${v.group === 'pick' ? ' selected' : ''}>추천 도구 (다른 곳에서 만든 것)</option></select></label><input type="text" name="kind" maxlength="20" value="${esc(v.kind)}"></label>
   <label class="field"><span>한 줄 설명</span><textarea name="desc" required maxlength="200">${esc(v.desc)}</textarea></label>
   <label class="field"><span>화면 사진 <span class="hint">${t ? '새 사진을 고르면 바뀌고, 비워 두면 지금 사진 그대로예요' : '카드에 보이는 사진 한 장. 비워 두면 도형 그림이 들어가요'}</span></span><input type="file" name="img" accept="image/*"></label>
   <label class="field"><span>여는 주소 <span class="hint">비워 두면 "준비 중"으로 보여요</span></span><input type="url" name="link" placeholder="https://" value="${esc(v.link)}"></label>
@@ -676,7 +682,7 @@ const forms = {
   },
   async tool(d, f) {
     const file = picked(d), n = d.get('sort').trim();
-    const fields = { title: d.get('title').trim(), kind: d.get('kind').trim(), desc: d.get('desc').trim(), link: link(d.get('link')) };
+    const fields = { title: d.get('title').trim(), kind: d.get('kind').trim(), desc: d.get('desc').trim(), link: link(d.get('link')), group: d.get('group') === 'pick' ? 'pick' : 'mine' };
     const old = db.tools.find((x) => x.id === f.dataset.id);
     const sort = n !== '' ? Number(n) : old ? old.sort : db.tools.reduce((m, x) => Math.max(m, x.sort ?? 0), 0) + 1;
     if (old) Object.assign(old, fields, { sort }, file ? { img: asData(await shrink(file)) } : {});
@@ -757,7 +763,7 @@ const remote = {
     const file = picked(d), n = d.get('sort').trim(), old = db.tools.find((x) => x.id === f.dataset.id);
     const img = file ? await api.upload('ia-covers', db.me, await asBlob(await shrink(file, 1200))) : null;
     try {
-      await api.call('ia_tool_save', { p_id: old ? old.id : null, p_title: d.get('title'), p_kind: d.get('kind'), p_desc: d.get('desc'), p_link: link(d.get('link')), p_img: img, p_sort: n !== '' ? Number(n) : null });
+      await api.call('ia_tool_save', { p_id: old ? old.id : null, p_title: d.get('title'), p_kind: d.get('kind'), p_desc: d.get('desc'), p_link: link(d.get('link')), p_img: img, p_sort: n !== '' ? Number(n) : null, p_group: d.get('group') });
     } catch (e) { if (img) api.remove('ia-covers', img); throw e; }
     if (img && old?.imgPath) api.remove('ia-covers', old.imgPath);
     after = 'tools'; return old ? '고쳤어요' : '올렸어요';
