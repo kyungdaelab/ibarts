@@ -23,7 +23,26 @@ const waiting = () => db.users.filter((u) => u.status === 'pending');
 const go = (path) => { location.hash = '#/' + path; };
 const link = (v) => (/^https?:\/\//i.test(String(v || '').trim()) ? String(v).trim() : '');
 // 수업자료 표지: 자료마다 늘 같은 그림이 나오게 id로 고른다 (나중에 실제 작품 사진으로 바꿀 자리)
-const cover = (m) => m.img || art([...m.id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 12);
+// 링크 미리보기 사진. 구글 드라이브 파일과 유튜브는 구글이 주는 작은 그림을, 그 밖의 사이트는 화면을 찍어 주는 서비스를 쓴다.
+// 화면 찍기는 주소를 바깥 서비스에 보내므로 누구나 보는 것(pub)에만 쓴다.
+function shot(url, pub) {
+  const u = link(url);
+  if (!u) return '';
+  let h = '';
+  try { h = new URL(u).hostname; } catch { return ''; }
+  if (/(^|\.)(drive|docs)\.google\.com$/.test(h)) {
+    const id = u.includes('/folders/') ? null : u.match(/\/d\/([\w-]{20,})/)?.[1] || u.match(/[?&]id=([\w-]{20,})/)?.[1];
+    return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w800` : '';
+  }
+  if (/(^|\.)(youtube\.com|youtu\.be)$/.test(h)) {
+    const id = u.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/)?.[1];
+    return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '';
+  }
+  return pub ? `https://s.wordpress.com/mshots/v1/${encodeURIComponent(u)}?w=800&h=600` : '';
+}
+// 카드 그림: 올린 사진 → 링크 미리보기 → 도형 그림 순서. 미리보기를 못 불러오면 도형 그림으로 바뀐다 (맨 아래 error 처리)
+const pic = (own, url, pub, n) => { const s = own || shot(url, pub); return `src="${esc(s || art(n))}"${s && !own ? ` data-fb="${esc(art(n))}"` : ''}`; };
+const cover = (m) => pic(m.img, m.link, m.scope === 'public', [...m.id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 12);
 // 수업 도구 목록: 서버에서 받은 것(db.tools)이 있으면 그것, 없으면 config.js 에 적어 둔 것
 const tools = () => [...(db.tools || (REAL ? TOOLS : (db.tools = TOOLS.map((t, i) => ({ id: 't' + i, sort: i + 1, ...t })))))].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
 const F = { cat: '', subject: '', programme: '', by: '' };   // 목록 거르기 상태
@@ -56,7 +75,7 @@ const viewLanding = () => {
   const pub = db.materials.filter((m) => m.scope === 'public').sort((a, b) => b.at.localeCompare(a.at));
   return `
 <section class="wall" aria-label="공개 수업자료">${pub.slice(0, 3).map((m) => `<a class="hung" href="#/materials/${m.id}">
-  <img src="${esc(cover(m))}" alt=""><span class="tag"><b>${esc(m.title)}</b>${esc(who(m.by))}</span></a>`).join('')}</section>
+  <img ${cover(m)} alt=""><span class="tag"><b>${esc(m.title)}</b>${esc(who(m.by))}</span></a>`).join('')}</section>
 <div class="wrap">
   <section class="welcome">
     <h1 class="h1">수업과 평가를<br>함께 나누는 곳</h1>
@@ -121,7 +140,7 @@ const viewWaiting = (u) => `
 // ───────── 공개 모드 첫 화면 (서버 연결 전, 인터넷에 올렸을 때) ─────────
 const viewLandingLive = (open) => `
 <section class="wall" aria-label="직접 만든 수업 도구">${mine().filter((t) => link(t.link)).slice(0, 3).map((t, i) => `<a class="hung" href="${esc(link(t.link))}" target="_blank" rel="noopener">
-  <img src="${esc(t.img || art(i + 7))}" alt=""><span class="tag"><b>${esc(t.title)}</b>${esc(t.kind)}</span></a>`).join('')}</section>
+  <img ${pic(t.img, t.link, true, i + 7)} alt=""><span class="tag"><b>${esc(t.title)}</b>${esc(t.kind)}</span></a>`).join('')}</section>
 <div class="wrap">
   <section class="welcome">
     <h1 class="h1">수업과 평가를<br>함께 나누는 곳</h1>
@@ -148,7 +167,7 @@ const viewLandingLive = (open) => `
 
 // ───────── 수업 도구 · 소개 (로그인 없이 누구나) ─────────
 const toolCard = (t, i) => {
-  const inner = `<img class="thumb" src="${esc(t.img || art(i + 7))}" alt="" loading="lazy">
+  const inner = `<img class="thumb" ${pic(t.img, t.shot ?? t.link, true, i + 7)} alt="" loading="lazy">
   <div class="meta" style="margin:0 0 6px">${t.kind ? `<span class="chip">${esc(t.kind)}</span>` : ''}${t.link ? '' : '<span class="chip plain">준비 중</span>'}</div>
   <div class="h3">${esc(t.title)}</div><p class="sub small">${esc(t.desc)}</p>`;
   return link(t.link) ? `<a class="card" href="${esc(link(t.link))}" target="_blank" rel="noopener">${inner}</a>` : `<div class="card flat">${inner}</div>`;
@@ -180,7 +199,7 @@ function viewToolForm(u, id) {
   <label class="field"><span>이름</span><input type="text" name="title" required maxlength="40" value="${esc(v.title)}"></label>
   <label class="field"><span>구분</span><select name="group"><option value="mine"${v.group !== 'pick' ? ' selected' : ''}>직접 만든 도구</option><option value="pick"${v.group === 'pick' ? ' selected' : ''}>추천 도구 (다른 곳에서 만든 것)</option></select></label><input type="text" name="kind" maxlength="20" value="${esc(v.kind)}"></label>
   <label class="field"><span>한 줄 설명</span><textarea name="desc" required maxlength="200">${esc(v.desc)}</textarea></label>
-  <label class="field"><span>화면 사진 <span class="hint">${t ? '새 사진을 고르면 바뀌고, 비워 두면 지금 사진 그대로예요' : '카드에 보이는 사진 한 장. 비워 두면 도형 그림이 들어가요'}</span></span><input type="file" name="img" accept="image/*"></label>
+  <label class="field"><span>화면 사진 <span class="hint">${t ? '새 사진을 고르면 바뀌고, 비워 두면 지금 사진 그대로예요' : '카드에 보이는 사진 한 장. 비워 두면 여는 주소의 화면이 미리보기로 들어가요'}</span></span><input type="file" name="img" accept="image/*"></label>
   <label class="field"><span>여는 주소 <span class="hint">비워 두면 "준비 중"으로 보여요</span></span><input type="url" name="link" placeholder="https://" value="${esc(v.link)}"></label>
   <label class="field"><span>보이는 순서 <span class="hint">작은 숫자가 먼저 보여요. 비워 두면 맨 뒤에 놓여요</span></span><input type="number" name="sort" min="0" max="999" step="1" value="${esc(v.sort ?? '')}"></label>
   <div><button class="btn">${t ? '고친 내용 저장' : '올리기'}</button></div>
@@ -278,7 +297,7 @@ function viewPost(u, id) {
 
 // ───────── 수업자료실 ─────────
 const materialInner = (m) => `
-  <img class="thumb" src="${esc(cover(m))}" alt="" loading="lazy">
+  <img class="thumb" ${cover(m)} alt="" loading="lazy">
   <div class="meta" style="margin:0 0 8px"><span class="chip">${esc(m.subject)}</span><span>${esc(m.programme)} ${esc(m.grade)}</span>${m.scope !== 'all' ? `<span class="chip plain">${SCOPE[m.scope]}</span>` : ''}</div>
   <div class="h3">${esc(m.title)}</div>
   <div class="sub small">${esc(m.unit)}</div>
@@ -318,7 +337,7 @@ function viewMaterialForm(u, id) {
   </div>
   <label class="field"><span>단원 주제</span><input type="text" name="unit" maxlength="60" placeholder="예: 정체성" value="${esc(v.unit)}"></label>
   <label class="field"><span>설명</span><textarea name="desc" required>${esc(v.desc)}</textarea></label>
-  <label class="field"><span>표지 사진 <span class="hint">${m ? '새 사진을 고르면 바뀌고, 비워 두면 지금 사진 그대로예요' : '목록에 보이는 사진 한 장. 학생 이름과 얼굴이 보이지 않는 사진으로 골라 주세요. 비워 두면 도형 그림이 들어가요'}</span></span><input type="file" name="img" accept="image/*"></label>
+  <label class="field"><span>표지 사진 <span class="hint">${m ? '새 사진을 고르면 바뀌고, 비워 두면 지금 사진 그대로예요' : '목록에 보이는 사진 한 장. 학생 이름과 얼굴이 보이지 않는 사진으로 골라 주세요. 비워 두면 자료 링크의 미리보기가 들어가요'}</span></span><input type="file" name="img" accept="image/*"></label>
   <label class="field"><span>자료 링크 <span class="hint">활동지·발표 자료는 구글 드라이브에 올린 뒤 공유 링크를 붙여 주세요</span></span><input type="url" name="link" placeholder="https://" value="${esc(v.link)}"></label>
   <label class="field"><span>누가 볼 수 있나요</span><select name="scope">${Object.entries(SCOPE).map(([k, s]) => `<option value="${k}"${k === v.scope ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
   <div><button class="btn">${m ? '고친 내용 저장' : '올리기'}</button></div>
@@ -328,22 +347,23 @@ function viewMaterialForm(u, id) {
 }
 
 // 미리보기: 지금 적고 있는 내용을 목록 카드와 본문 모양으로 보여 준다
-let pv = { key: '', url: '' };
-function drawPreview(f) {
+let pv = { key: '', url: '', link: '' };
+function drawPreview(f, typing) {
   const box = document.getElementById('preview');
   if (!box) return;
   const d = new FormData(f);
   const file = d.get('img'), key = file && file.size ? `${file.name}/${file.size}/${file.lastModified}` : '';
-  if (key !== pv.key) { if (pv.url) URL.revokeObjectURL(pv.url); pv = { key, url: key ? URL.createObjectURL(file) : '' }; }
+  if (key !== pv.key) { if (pv.url) URL.revokeObjectURL(pv.url); pv = { ...pv, key, url: key ? URL.createObjectURL(file) : '' }; }
+  if (!typing) pv.link = d.get('link').trim();   // 주소를 다 적고 칸을 벗어났을 때만 링크 미리보기를 새로 부른다
   if (f.dataset.form === 'tool') {
     const was = tools().find((x) => x.id === f.dataset.id), url = d.get('link').trim();
-    box.innerHTML = toolCard({ title: d.get('title').trim() || '이름', kind: d.get('kind').trim(), desc: d.get('desc').trim(), link: link(url), img: pv.url || was?.img || '' }, 0).replace('<a class="card" href', '<a class="card" tabindex="-1" href')
+    box.innerHTML = toolCard({ title: d.get('title').trim() || '이름', kind: d.get('kind').trim(), desc: d.get('desc').trim(), link: link(url), shot: pv.link, img: pv.url || was?.img || '' }, 0).replace('<a class="card" href', '<a class="card" tabindex="-1" href')
       + `<p class="sub small" style="margin-top:12px">${!url ? '주소 없음: "준비 중"으로 보여요' : link(url) ? '카드를 누르면 이 주소가 새 창에서 열려요' : '주소는 https:// 로 시작해야 해요'}</p>`;
     return;
   }
   const old = db.materials.find((x) => x.id === f.dataset.id);
   const m = { id: old?.id || 'preview', title: d.get('title').trim() || '수업 제목', subject: d.get('subject'), programme: d.get('programme'), grade: d.get('grade').trim(),
-    unit: d.get('unit').trim(), scope: d.get('scope'), img: pv.url || old?.img || '', by: db.me, taken: old?.taken || [] };
+    unit: d.get('unit').trim(), scope: d.get('scope'), img: pv.url || old?.img || '', link: pv.link, by: db.me, taken: old?.taken || [] };
   const desc = d.get('desc').trim(), url = d.get('link').trim();
   box.innerHTML = `<div class="card flat">${materialInner(m)}</div>
   <p class="pre" style="margin-top:20px">${desc ? esc(desc) : '<span class="sub">설명이 여기에 보여요</span>'}</p>
@@ -356,7 +376,7 @@ function viewMaterial(u, id) {
   return `
 <a class="back" href="#/materials">← 수업자료</a>
 <article class="narrow">
-  <img class="thumb" src="${esc(cover(m))}" alt="" style="margin-bottom:24px">
+  <img class="thumb" ${cover(m)} alt="" style="margin-bottom:24px">
   <div class="meta"><span class="chip">${esc(m.subject)}</span><span class="chip plain">${SCOPE[m.scope]}</span></div>
   <h1 class="h2" style="margin-top:8px">${esc(m.title)}</h1>
   <div class="meta"><span>${esc(who(m.by))}</span><span>${day(m.at)}</span>${m.by === u?.id ? `<a href="#/materials/${m.id}/edit">고치기</a>` : ''}${u && (m.by === u.id || u.role === 'admin') ? `<button class="link" data-act="del" data-kind="materials" data-id="${m.id}" data-back="materials">지우기</button>` : ''}</div>
@@ -840,8 +860,14 @@ async function run(job, btn) {
 
 for (const type of ['input', 'change']) document.addEventListener(type, (e) => {
   const f = e.target.closest?.('form[data-form="material"], form[data-form="tool"]');
-  if (f) drawPreview(f);
+  if (f) drawPreview(f, type === 'input');
 });
+
+// 링크 미리보기 사진을 못 불러오면 도형 그림으로 바꾼다
+document.addEventListener('error', (e) => {
+  const el = e.target;
+  if (el.tagName === 'IMG' && el.dataset.fb) { el.src = el.dataset.fb; delete el.dataset.fb; }
+}, true);
 
 document.addEventListener('submit', (e) => {
   const f = e.target.closest('form[data-form]');
